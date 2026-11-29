@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projection Optimizer</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#2a313c;--fg:#e6edf3;--mut:#8b949e;--acc:#4fc3f7;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--btn:#238636}
+@media (prefers-color-scheme: light){:root{--bg:#f6f8fa;--card:#fff;--line:#d0d7de;--fg:#1f2328;--mut:#59636e;--acc:#0969da;--ok:#1a7f37;--warn:#9a6700;--bad:#cf222e;--btn:#1f883d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid var(--line)}
+header h1{font-size:19px;margin:0}
+header small{color:var(--mut);font-weight:400;margin-left:8px}
+main{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 10px;display:flex;gap:10px;align-items:center}
+.n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#000;font-size:13px;font-weight:700}
+.mut{color:var(--mut)}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:7px 14px;border-radius:8px;cursor:pointer}
+button.pri{background:var(--btn);border-color:var(--btn);color:#fff;font-weight:600}
+button.big{padding:11px 22px;font-size:16px}
+button:disabled{opacity:.5;cursor:default}
+input[type=text]{font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:220px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.dev{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0}
+.dev.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.tag{font-size:12px;padding:1px 8px;border-radius:10px;border:1px solid var(--line);color:var(--mut)}
+.f{padding:6px 10px;border-left:3px solid var(--mut);margin:4px 0;background:var(--bg);border-radius:4px;font-size:14px;word-break:break-word}
+.f.high{border-color:var(--bad)}.f.medium{border-color:var(--warn)}.f.info{border-color:var(--acc)}
+.opt{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.opt:last-child{border:0}
+.opt b{display:block}
+.pk{display:flex;gap:8px;font-size:14px;padding:3px 0}
+.pk code{font-size:13px}
+.kind{font-size:11px;text-transform:uppercase;font-weight:700;padding:0 6px;border-radius:4px}
+.kind.malware{background:var(--bad);color:#fff}.kind.ads{background:var(--warn);color:#000}.kind.bloat{background:var(--line)}.kind.suspicious{background:var(--warn);color:#000}
+pre#log{background:#000;color:#cfe;padding:12px;border-radius:8px;max-height:380px;overflow:auto;white-space:pre-wrap;font-size:13px;margin:0}
+details summary{cursor:pointer;color:var(--acc)}
+ol{margin:6px 0 0 18px;padding:0}
+.lang button{padding:4px 10px}.lang button.on{border-color:var(--acc);color:var(--acc)}
+.hide{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 18px;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Projection Optimizer <small>v{{VERSION}}</small></h1>
+  <div class="lang"><button id="l-tr" onclick="setLang('tr')">TR</button> <button id="l-en" onclick="setLang('en')">EN</button></div>
+</header>
+<main>
+  <div class="card" id="c-adb">
+    <h2><span class="n">1</span><span data-i="adbTitle"></span></h2>
+    <div id="adb-state" class="mut"></div>
+    <div class="row"><button class="pri hide" id="adb-dl" onclick="setupAdb()" data-i="adbDl"></button></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">2</span><span data-i="conTitle"></span></h2>
+    <details><summary data-i="howTo"></summary>
+      <ol>
+        <li data-i="h1"></li><li data-i="h2"></li><li data-i="h3"></li><li data-i="h4"></li><li data-i="h5"></li>
+      </ol>
+    </details>
+    <div id="devs"></div>
+    <div class="row">
+      <button onclick="refresh()" data-i="refresh"></button>
+      <input type="text" id="ip" placeholder="192.168.1.50[:5555]">
+      <button onclick="connectIp()" data-i="connect"></button>
+    </div>
+    <details><summary data-i="pairT"></summary>
+      <p class="mut" data-i="pairD"></p>
+      <div class="row"><input type="text" id="pip" placeholder="192.168.1.50:37123"><input type="text" id="pcode" placeholder="123456" style="width:110px"><button onclick="pair()" data-i="pair"></button></div>
+    </details>
+    <div id="con-msg" class="mut"></div>
+  </div>
+
+  <div class="card hide" id="c-info">
+    <h2><span class="n">3</span><span data-i="scanTitle"></span></h2>
+    <div class="grid" id="info"></div>
+    <h3 style="font-size:15px;margin:14px 0 6px" data-i="findings"></h3>
+    <div id="finds"></div>
+  </div>
+
+  <div class="card hide" id="c-act">
+    <h2><span class="n">4</span><span data-i="actTitle"></span></h2>
+    <div id="opts"></div>
+    <h3 style="font-size:15px;margin:14px 0 6px" data-i="pkTitle"></h3>
+    <div id="pks"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="pri big" id="go" onclick="run()" data-i="go"></button>
+      <button onclick="undo(false)" data-i="undo"></button>
+      <button onclick="undo(true)" data-i="undoSys"></button>
+    </div>
+  </div>
+
+  <div class="card hide" id="c-log">
+    <h2 data-i="logTitle"></h2>
+    <pre id="log"></pre>
+  </div>
+  <p class="mut" style="font-size:13px" data-i="foot"></p>
+</main>
+<script>
+const T = new URLSearchParams(location.search).get('t') || '';
+const I18N = {
+ tr:{adbTitle:'ADB aracı',adbOk:'Hazır: ',adbNo:'ADB bulunamadı. Google\'ın resmi platform-tools paketini indirebilirim (~8 MB).',adbDl:'ADB\'yi indir',
+  conTitle:'Cihazı bağla (USB veya Wi‑Fi)',howTo:'Cihazda hata ayıklama nasıl açılır?',
+  h1:'Ayarlar → Sistem/Cihaz Tercihleri → Hakkında → "Derleme" (Build) satırına 7 kez basın. Menüde yoksa Play Store\'dan bir "Developer Options" kısayol uygulaması kullanın.',
+  h2:'Geliştirici seçenekleri → "USB hata ayıklama"yı açın.',
+  h3:'Wi‑Fi için: aynı ağda olun ve cihazın IP adresini girin. Bağlantı noktası 5555 değilse "Yenile" ağda duyurulan cihazı bulur.',
+  h4:'Android 11+ "Kablosuz hata ayıklama" kullanıyorsa aşağıdaki "Eşleştir" bölümünü kullanın.',
+  h5:'Cihaz ekranında "USB hata ayıklamaya izin ver?" çıkarsa "Her zaman izin ver" seçin.',
+  refresh:'Yenile',connect:'Wi‑Fi ile bağlan',pairT:'Eşleştirme kodu ile bağlan (Android 11+)',pairD:'Cihazda Kablosuz hata ayıklama → "Eşleştirme kodu ile cihaz eşleştir" ekranındaki IP:port ve 6 haneli kodu girin.',pair:'Eşleştir',
+  noDev:'Cihaz bulunamadı.',select:'Seç',scanTitle:'Tarama sonucu',findings:'Bulgular',none:'Sorun bulunmadı.',
+  model:'Model',plat:'İşlemci',android:'Android',build:'Yazılım türü',ram:'Bellek',stor:'Depolama',prof:'Profil',root:'Root',yes:'var',no:'yok',tested:'test edildi',untested:'genel mod (test edilmedi)',
+  actTitle:'İşlemler',pkTitle:'Kaldırılacak uygulamalar',go:'Tek tıkla optimize et',undo:'Geri al',undoSys:'Sistem dosyalarını da geri al',
+  logTitle:'İşlem kaydı',busy:'Çalışıyor...',scanning:'Taranıyor...',
+  o_security:['Zararlı yazılım ve arka kapı temizliği','Bilinen arka kapı servislerini durdurur, gizli yükleyici ve reklam uygulamalarını kaldırır.'],
+  o_system:['Sistem dosyalarından sil (root)','Arka kapı dosyalarını sistem bölümünden siler, böylece yeniden kurulmazlar. "adb root" gerekir; ilk seferde cihaz bir kez yeniden başlar. Geri alınabilir.'],
+  o_remove:['Seçilen gereksiz uygulamaları kaldır','Aşağıda işaretli uygulamalar kullanıcıdan kaldırılır (geri alınabilir).'],
+  o_logs:['Kayıt çöpü ve önbellek temizliği','Durmadan eMMC\'ye yazan kayıt servislerini kapatır, biriken kayıtları siler (bazı cihazlarda GB\'larca).'],
+  o_speed:['Hız ve kumanda gecikmesi ayarları','Animasyonları, arka plan taramalarını ve konum servislerini kapatır; ekran yansıtma gibi ağır servisleri sadece açınca çalışır yapar. Root varsa işlemci tepkisini hızlandırır ve uygulama kurulumlarını arayüzü dondurmayacak şekilde sınırlar.'],
+  o_smarttube:['SmartTube kur','Reklamsız, hafif YouTube istemcisi (GitHub\'dan son sürüm).'],
+  o_launcher:['Hafif ana ekran (Ev) kur','30 KB, reklamsız, kumandaya uygun ana ekran. Eski (reklamlı) ana ekranı kaldırır.'],
+  foot:'Bu araç yalnızca sizin cihazınızda, sizin izninizle çalışır. Kaldırılan sistem uygulamaları "Geri al" ile geri yüklenebilir. Zararlı yükleyiciler tamamen silinir.',
+  confirm:'Seçili işlemler uygulanacak. Devam edilsin mi?',confirmSys:'Sistem dosyaları fabrika haline döner (arka kapı dahil). Emin misiniz?',err:'Hata: '},
+ en:{adbTitle:'ADB tool',adbOk:'Ready: ',adbNo:'ADB not found. I can download Google\'s official platform-tools (~8 MB).',adbDl:'Download ADB',
+  conTitle:'Connect the device (USB or Wi‑Fi)',howTo:'How do I enable debugging on the device?',
+  h1:'Settings → System/Device Preferences → About → press "Build" 7 times. If the menu is hidden, use a "Developer Options" shortcut app from the Play Store.',
+  h2:'Developer options → turn on "USB debugging".',
+  h3:'For Wi‑Fi: be on the same network and enter the device IP. If the port is not 5555, "Refresh" finds devices announced on the network.',
+  h4:'If the device uses Android 11+ "Wireless debugging", use the "Pair" section below.',
+  h5:'If the device shows "Allow USB debugging?", choose "Always allow".',
+  refresh:'Refresh',connect:'Connect via Wi‑Fi',pairT:'Connect with pairing code (Android 11+)',pairD:'On the device: Wireless debugging → "Pair device with pairing code", then enter the IP:port and 6-digit code.',pair:'Pair',
+  noDev:'No device found.',select:'Select',scanTitle:'Scan result',findings:'Findings',none:'No problems found.',
+  model:'Model',plat:'Chip',android:'Android',build:'Build type',ram:'Memory',stor:'Storage',prof:'Profile',root:'Root',yes:'yes',no:'no',tested:'tested',untested:'generic mode (untested)',
+  actTitle:'Actions',pkTitle:'Apps to remove',go:'One-click optimize',undo:'Undo',undoSys:'Also restore system files',
+  logTitle:'Log',busy:'Working...',scanning:'Scanning...',
+  o_security:['Malware and backdoor cleanup','Stops known backdoor services and removes hidden loaders and ad apps.'],
+  o_system:['Delete from system files (root)','Deletes backdoor files from the system partition so they cannot come back. Needs "adb root"; the device reboots once the first time. Reversible.'],
+  o_remove:['Remove selected bloatware','Apps checked below are removed for the user (reversible).'],
+  o_logs:['Log spam and cache cleanup','Stops log services that constantly write to eMMC and deletes accumulated logs (GBs on some devices).'],
+  o_speed:['Speed and remote-lag tuning','Disables animations, background scans and location services; makes heavy services like screen cast run only when opened. With root, makes the CPU respond faster and limits app installs so they do not freeze the UI.'],
+  o_smarttube:['Install SmartTube','Ad-free, light YouTube client (latest release from GitHub).'],
+  o_launcher:['Install light launcher (Ev)','30 KB, ad-free, remote-friendly home screen. Removes the stock (ad) launcher.'],
+  foot:'This tool only runs on your device, with your permission. Removed system apps can be restored with "Undo". Malicious loaders are deleted completely.',
+  confirm:'The selected actions will be applied. Continue?',confirmSys:'System files return to factory state (backdoor included). Are you sure?',err:'Error: '}
+};
+const OPTS=['security','system','remove','logs','speed','smarttube','launcher'];
+let lang = localStorage.getItem('lang') || ((navigator.language||'').startsWith('tr')?'tr':'en');
+let sel = null, info = null, busy = false;
+const $ = id => document.getElementById(id);
+const t = k => I18N[lang][k] ?? k;
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function api(p, body){
+  const r = await fetch(p,{method: body?'POST':'GET',headers:{'X-Token':T,'Content-Type':'application/json'},body: body?JSON.stringify(body):undefined});
+  if(!r.ok) throw new Error(await r.text()); return r;
+}
+function setLang(l){lang=l;try{localStorage.setItem('lang',l)}catch(e){}document.documentElement.lang=l;
+  $('l-tr').classList.toggle('on',l==='tr');$('l-en').classList.toggle('on',l==='en');
+  document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));
+  renderOpts(); if(info) renderInfo(); status();}
+async function status(){
+  const s = await (await api('/api/status')).json();
+  $('adb-state').textContent = s.adb ? t('adbOk')+s.adbPath : t('adbNo');
+  $('adb-dl').classList.toggle('hide', s.adb);
+  if(s.adb) refresh();
+}
+async function setupAdb(){ $('adb-dl').disabled=true; $('adb-state').textContent=t('busy');
+  const r = await (await api('/api/setup-adb',{})).json(); $('adb-dl').disabled=false;
+  if(!r.ok) $('adb-state').textContent=t('err')+r.error; else status(); }
+async function refresh(){
+  const list = await (await api('/api/devices')).json();
+  $('devs').innerHTML = list.length? list.map(d=>`<div class="dev ${sel===d.serial?'sel':''}"><span><b>${esc(d.model||d.serial)}</b> <span class="mut">${esc(d.serial)}</span> <span class="tag">${esc(d.kind)}</span> <span class="tag">${esc(d.state)}</span></span><button onclick="pick('${esc(d.serial)}','${esc(d.state)}')">${t('select')}</button></div>`).join('') : `<p class="mut">${t('noDev')}</p>`;
+}
+async function connectIp(){ const a=$('ip').value.trim(); if(!a) return; $('con-msg').textContent=t('busy');
+  const r = await (await api('/api/connect',{addr:a})).json(); $('con-msg').textContent=r.out; await refresh(); if(r.ok) pick(r.serial,'device'); }
+async function pair(){ const r = await (await api('/api/pair',{addr:$('pip').value.trim(),code:$('pcode').value.trim()})).json(); $('con-msg').textContent=r.out; refresh(); }
+async function pick(serial,state){
+  if(state==='available'){ const r = await (await api('/api/connect',{addr:serial})).json(); $('con-msg').textContent=r.out; if(!r.ok) return; }
+  if(state==='unauthorized'){ $('con-msg').textContent=t('h5'); return; }
+  sel=serial; refresh(); $('c-info').classList.remove('hide'); $('info').textContent=t('scanning'); $('finds').innerHTML='';
+  try{ info = await (await api('/api/inspect',{serial})).json(); renderInfo(); $('c-act').classList.remove('hide'); }
+  catch(e){ $('info').textContent=t('err')+e.message; }
+}
+function renderInfo(){
+  const i=info, kv=[[t('model'),i.brand+' '+i.model],[t('plat'),i.platform],[t('android'),i.android],[t('build'),i.buildType],[t('ram'),i.ram],[t('stor'),i.storage],[t('root'),i.rootPossible?t('yes'):t('no')],[t('prof'),i.profileName+' — '+(i.tested?t('tested'):t('untested'))]];
+  $('info').innerHTML = kv.map(([k,v])=>`<div><span class="mut">${esc(k)}:</span> ${esc(v)}</div>`).join('');
+  const f=i.findings||[]; $('finds').innerHTML = f.length? f.map(x=>`<div class="f ${esc(x.severity)}">${esc(x.detail)}</div>`).join('') : `<p class="mut">${t('none')}</p>`;
+  const pk=[...(i.removable||[]),...(i.suspicious||[])];
+  $('pks').innerHTML = pk.length? pk.map(p=>`<label class="pk"><input type="checkbox" class="pkc" value="${esc(p.name)}" ${p.off?'':'checked'}><span class="kind ${esc(p.kind)}">${esc(p.kind)}</span><span><code>${esc(p.name)}</code> <span class="mut">— ${esc(p.reason)}</span></span></label>`).join('') : `<p class="mut">—</p>`;
+  renderOpts();
+}
+function renderOpts(){
+  const root = info && info.rootPossible;
+  $('opts').innerHTML = OPTS.map(o=>{const [a,b]=t('o_'+o); const dis = (o==='system' && !root);
+    return `<label class="opt"><input type="checkbox" class="optc" value="${o}" ${dis?'disabled':'checked'}><span><b>${esc(a)}</b><span class="mut">${esc(b)}</span></span></label>`}).join('');
+}
+async function runStream(path, body){
+  busy=true; document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  $('c-log').classList.remove('hide'); const log=$('log'); log.textContent='';
+  try{ const r = await api(path, body); const rd = r.body.getReader(); const dec = new TextDecoder();
+    for(;;){ const {done,value} = await rd.read(); if(done) break; log.textContent += dec.decode(value,{stream:true}); log.scrollTop=log.scrollHeight; }
+  }catch(e){ log.textContent += '\n'+t('err')+e.message; }
+  busy=false; document.querySelectorAll('button').forEach(b=>b.disabled=false);
+  if(sel) pick(sel,'device');
+}
+function run(){
+  if(!sel||!confirm(t('confirm'))) return;
+  const steps=[...document.querySelectorAll('.optc:checked')].map(e=>e.value);
+  const remove=[...document.querySelectorAll('.pkc:checked')].map(e=>e.value);
+  runStream('/api/run',{serial:sel,lang,steps,remove,profile:info.profile,timezone:(Intl.DateTimeFormat().resolvedOptions().timeZone||'')});
+}
+function undo(sys){ if(!sel) return; if(sys && !confirm(t('confirmSys'))) return; runStream('/api/undo',{serial:sel,lang,restoreSystem:sys}); }
+setLang(lang);
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# local tools / downloads
+tools/
+apk/
+
+# personal device data
+yedek_*.txt
+geri_al.ps1
+backups/
+
+# launcher build output and signing secrets
+launcher/build/
+launcher/Ev.apk
+launcher/*.idsig
+launcher/*.jks
+launcher/.ev-keystore-pass
+
+# optimizer build output
+optimizer/dist/
+*.exe

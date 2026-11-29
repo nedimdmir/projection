@@ -1,0 +1,10 @@
+# projection optimizer - generic boot tuning (any SoC)
+# Installed to /vendor/etc/init/projection-tune.rc
+# Only touches settings that exist on every Android 9+ device.
+
+on property:sys.boot_completed=1
+    # app installs/updates: leave half of the CPU cores to the UI and remote input
+    setprop dalvik.vm.dex2oat-threads 2
+    # stop persistent logcat writers (userdebug firmware)
+    stop logcatd
+    setprop logd.logpersistd.enable false
