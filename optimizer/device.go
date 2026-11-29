@@ -27,6 +27,9 @@ type Profile struct {
 	TuneRC         string   // asset name of the boot tuning rc
 	TuneScript     string   // asset installed to /vendor/bin and run by the rc
 	OnDemand       []string // components disabled so their app only runs when opened
+	// remote key that toggles Rockchip "KeyMouse" (a step-by-step mouse cursor on the D-pad)
+	MouseKeyLayout string
+	MouseScanCode  string
 }
 
 // Known indicators of compromise found on cheap projector / TV box firmware.
@@ -73,7 +76,9 @@ var profiles = []Profile{
 		TuneScript:   "projection-tune.sh",
 		// QuickShare (AirPlay/DLNA/Miracast receiver) idles at ~100 MB RAM + 18% CPU. Instead of removing it,
 		// stop it from auto-starting; the launcher's "Cast" tile starts it when needed.
-		OnDemand: []string{"com.bozee.usbdisplay/.USBDisplayReceiver"},
+		OnDemand:       []string{"com.bozee.usbdisplay/.USBDisplayReceiver"},
+		MouseKeyLayout: "/vendor/usr/keylayout/ff200010_pwm.kl",
+		MouseScanCode:  "388",
 	},
 	{
 		ID:   "generic",
@@ -213,6 +218,12 @@ func Inspect(d *Device) Info {
 	if a := strings.TrimSpace(d.Sh("settings get global window_animation_scale")); a != "0" && a != "0.0" {
 		in.Findings = append(in.Findings, Finding{"info", "anim", "window_animation_scale = " + a})
 	}
+	// vendor firmware often leaves root ADB open on the network without any authorization
+	if port := strings.TrimSpace(d.Sh("getprop service.adb.tcp.port")); port != "" && !strings.HasPrefix(port, "-") && port != "0" {
+		if strings.TrimSpace(d.Sh("getprop ro.adb.secure")) != "1" {
+			in.Findings = append(in.Findings, Finding{"high", "adb", "Network ADB on port " + port + " without authorization: anyone on the network can control the device"})
+		}
+	}
 	if _, ok := pk["com.netflix.mediaclient"]; ok {
 		if _, tv := pk["com.netflix.ninja"]; !tv {
 			in.Findings = append(in.Findings, Finding{"info", "netflix", "Netflix is the phone build (com.netflix.mediaclient), not the TV build; quality is limited by Widevine level"})
@@ -233,6 +244,12 @@ func Inspect(d *Device) Info {
 				seen[p.Name] = true
 				in.Removable = append(in.Removable, p)
 			}
+		}
+	}
+	if _, tv := pk["com.netflix.ninja"]; tv {
+		if _, ph := pk["com.netflix.mediaclient"]; ph && !seen["com.netflix.mediaclient"] {
+			seen["com.netflix.mediaclient"] = true
+			in.Removable = append(in.Removable, Pkg{"com.netflix.mediaclient", "bloat", "Phone build of Netflix (the TV build is installed)", false})
 		}
 	}
 	// --- suspicious (generic): non-standard apps holding silent-install rights ---

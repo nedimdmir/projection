@@ -54,6 +54,17 @@ No public report about `daemon12138` was found (Nov 2026). It matches the patter
 
 Vendor ad flag: `persist.sys.txcz.adopen1=1`.
 
+## 4b. Unauthenticated root ADB on the network
+
+```
+persist.internet_adb_enable = 1
+service.adb.tcp.port        = 3268      (announced via mDNS _adb._tcp)
+ro.adb.secure               = (unset)   -> no RSA authorization prompt
+ro.debuggable               = 1         -> `adb root` works
+```
+
+Once developer options are on, **anyone on the same network gets a root shell without any confirmation**. Projection Optimizer reports this as a high-severity finding and its last step closes the port (`persist.internet_adb_enable=0`, `service.adb.tcp.port=-1`). The Ev launcher shows a warning while it is open and toggles it with a long-press on the network chip.
+
 ## 5. Performance problems in the firmware
 
 * `/vendor/bin/abc` (Rockchip log collector) runs `logcat -b all -f /data/vendor/logs/...` forever: **2.0 GB** of a 3.7 GB `/data` partition was log files. This is why Play Store installs stalled.
@@ -62,6 +73,10 @@ Vendor ad flag: `persist.sys.txcz.adopen1=1`.
 * `motor_run` kernel thread (focus motor) busy‑polls at ~12 % of one core.
 * `com.bozee.usbdisplay` (screen‑cast receiver) idles at ~100 MB RAM and 18 % CPU.
 * Time zone `GMT` by default → wrong clock.
+* GPU governor `simple_ondemand` and a CPU floor of 408 MHz (the power HAL resets `scaling_min_freq` after every hint). Measured while scrolling the Play Store with the remote: 99th‑percentile frame time **200 ms → 65 ms** with the GPU fixed at 400 MHz and an `interactive/boost` floor of 1008 MHz; idle temperature unchanged (~63 °C, throttling starts at 70 °C). Raising the DDR floor gave no measurable gain.
+* Remote key scancode 388 (`PROFILE_SWITCH`) toggles Rockchip's `KeyMouse` mode: a mouse cursor that moves 5 px per D‑pad press. Easy to hit by accident.
+* Auto keystone ("wall detection") never runs: the tilt service only corrects relative to a calibration angle (`persist.txcz.tt.angle`, `persist.txcz.tt.bdstate`), and it only self‑calibrates when the sensor reads within ±5° of level. With the swivel head tilted, it stays "未标定" (not calibrated) forever. The Ev **Projection** page adds *Calibrate* / *Fix now* / *Auto on‑off*.
+* `ro.config.low_ram=true` kills the last background app immediately (`am_kill … cached #1`), so returning to an app reloads it. `max_cached_processes` is raised to 12.
 
 ## 6. What Projection Optimizer does about it
 
@@ -76,7 +91,7 @@ Vendor ad flag: `persist.sys.txcz.adopen1=1`.
 
 ## 7. Hardware limits (cannot be fixed in software)
 
-* Widevine **L3**, HDCP unprotected → Netflix / Prime Video stream at most **SD (~480p)**.
+* Widevine **L3**, HDCP unprotected → Netflix / Prime Video stream at most **SD (~480p)**. The Prime Video TV app requests 1080p (the decoder can do it) and then refuses titles that require HDCP: `HdcpInsufficient: HDCP 0.0 is not sufficient for 1920x1080 content`. This is the service's copy‑protection policy; the tool does not spoof HDCP.
 * Hardware video decoders: H.264 + HEVC, max **1920×1088**; no VP9 / AV1 / 4K. YouTube must be forced to H.264 (SmartTube preset `720p 30fps avc`).
 * Panel is 1280×720.
 * No ToF distance sensor and no camera: "wall/obstacle detection" menu entries belong to other models. Auto keystone uses only the accelerometer (vertical tilt).

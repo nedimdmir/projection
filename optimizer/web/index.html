@@ -122,6 +122,7 @@ const I18N = {
   o_speed:['Hız ve kumanda gecikmesi ayarları','Animasyonları, arka plan taramalarını ve konum servislerini kapatır; ekran yansıtma gibi ağır servisleri sadece açınca çalışır yapar. Root varsa işlemci tepkisini hızlandırır ve uygulama kurulumlarını arayüzü dondurmayacak şekilde sınırlar.'],
   o_smarttube:['SmartTube kur','Reklamsız, hafif YouTube istemcisi (GitHub\'dan son sürüm).'],
   o_launcher:['Hafif ana ekran (Ev) kur','30 KB, reklamsız, kumandaya uygun ana ekran. Eski (reklamlı) ana ekranı kaldırır.'],
+  o_lockdown:['Ağ hata ayıklamayı kapat (güvenlik)','Birçok üretici yazılımı ağdaki herkese parolasız root erişimi açık bırakır. İşlem sonunda kapatır; Ev ana ekranında bağlantı kutucuğuna uzun basarak tekrar açabilirsiniz.'],
   foot:'Bu araç yalnızca sizin cihazınızda, sizin izninizle çalışır. Kaldırılan sistem uygulamaları "Geri al" ile geri yüklenebilir. Zararlı yükleyiciler tamamen silinir.',
   confirm:'Seçili işlemler uygulanacak. Devam edilsin mi?',confirmSys:'Sistem dosyaları fabrika haline döner (arka kapı dahil). Emin misiniz?',err:'Hata: '},
  en:{adbTitle:'ADB tool',adbOk:'Ready: ',adbNo:'ADB not found. I can download Google\'s official platform-tools (~8 MB).',adbDl:'Download ADB',
@@ -143,10 +144,11 @@ const I18N = {
   o_speed:['Speed and remote-lag tuning','Disables animations, background scans and location services; makes heavy services like screen cast run only when opened. With root, makes the CPU respond faster and limits app installs so they do not freeze the UI.'],
   o_smarttube:['Install SmartTube','Ad-free, light YouTube client (latest release from GitHub).'],
   o_launcher:['Install light launcher (Ev)','30 KB, ad-free, remote-friendly home screen. Removes the stock (ad) launcher.'],
+  o_lockdown:['Close network debugging (security)','Many vendor builds leave password-less root access open to everyone on the network. Closes it at the end; long-press the network chip on the Ev home screen to reopen.'],
   foot:'This tool only runs on your device, with your permission. Removed system apps can be restored with "Undo". Malicious loaders are deleted completely.',
   confirm:'The selected actions will be applied. Continue?',confirmSys:'System files return to factory state (backdoor included). Are you sure?',err:'Error: '}
 };
-const OPTS=['security','system','remove','logs','speed','smarttube','launcher'];
+const OPTS=['security','system','remove','logs','speed','smarttube','launcher','lockdown'];
 let lang = localStorage.getItem('lang') || ((navigator.language||'').startsWith('tr')?'tr':'en');
 let sel = null, info = null, busy = false;
 const $ = id => document.getElementById(id);

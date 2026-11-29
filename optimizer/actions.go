@@ -169,6 +169,9 @@ func RunJob(d *Device, job Job, log func(string)) error {
 		}
 		r.saveBackup()
 	}
+	if has(job.Steps, "lockdown") {
+		r.lockdown() // last: this ends the network ADB session
+	}
 	log("✅ " + r.t("Bitti.", "Done."))
 	return nil
 }
@@ -363,6 +366,11 @@ func (r *runner) speed() error {
 	}
 	r.d.Sh("chmod 644 /vendor/etc/init/projection-tune.rc; restorecon /vendor/etc/init/projection-tune.rc 2>/dev/null; rm -f /vendor/etc/init/projeksiyon-tune.rc")
 	r.bk.TuneRC = true
+	if r.prof.MouseKeyLayout != "" && fileExists(r.d, r.prof.MouseKeyLayout) {
+		// comment out the remote's mouse-mode key (takes effect after reboot)
+		r.d.Sh("sed -i 's/^key " + r.prof.MouseScanCode + " .*PROFILE_SWITCH.*/# & (disabled by projection-optimizer)/' " + r.prof.MouseKeyLayout + "; restorecon " + r.prof.MouseKeyLayout + " 2>/dev/null")
+		r.log("  ✔ " + r.t("Kumandanın fare modu tuşu kapatıldı (yeniden başlatınca)", "Remote mouse-mode key disabled (after reboot)"))
+	}
 	if r.prof.TuneScript != "" {
 		if sh, err := assets.ReadFile("assets/" + r.prof.TuneScript); err == nil {
 			ts := filepath.Join(cacheDir(), "projection-tune.sh")
@@ -387,6 +395,17 @@ func (r *runner) speed() error {
 	}
 	r.log("  ✔ " + r.t("Açılış ayarları kuruldu (işlemci tepkisi, kurulumlarda arayüz çekirdeği ayrı)", "Boot tuning installed (CPU response, UI cores reserved during installs)"))
 	return nil
+}
+
+// lockdown closes network ADB (many vendor builds expose root ADB without authorization).
+func (r *runner) lockdown() {
+	r.log("🔒 " + r.t("Ağ üzerinden hata ayıklama kapatılıyor", "Closing network debugging"))
+	r.log("   " + r.t("Tekrar açmak için: Ev ana ekranında bağlantı kutucuğuna uzun basın ya da Geliştirici seçeneklerinden açın.",
+		"To turn it back on: long-press the network chip on the Ev home screen, or use Developer options."))
+	r.d.RootSh("setprop persist.internet_adb_enable 0; setprop service.adb.tcp.port -1")
+	// restarting adbd drops this connection, so do it in the background on the device
+	_, _ = r.d.adb.Run(10*time.Second, r.d.adbArgs("shell", "nohup sh -c 'sleep 2; setprop ctl.restart adbd' >/dev/null 2>&1 &")...)
+	r.log("  ✔ " + r.t("Kapatıldı (bağlantı birkaç saniye içinde kesilir).", "Closed (this connection drops in a few seconds)."))
 }
 
 type ghRelease struct {
@@ -509,6 +528,7 @@ func Undo(d *Device, lang string, restoreSystem bool, log func(string)) error {
 		}
 		if d.Root == "adbroot" {
 			d.adb.Run(time.Minute, d.adbArgs("remount")...)
+			d.Sh("sed -i 's/^# \\(key [0-9]* .*PROFILE_SWITCH\\) (disabled by projection-optimizer)$/\\1/' /vendor/usr/keylayout/*.kl 2>/dev/null")
 			d.Sh("rm -f /vendor/etc/init/projection-tune.rc /vendor/etc/init/projeksiyon-tune.rc /vendor/bin/projection-tune.sh")
 			if restoreSystem {
 				out, _ := d.adb.Run(time.Minute, d.adbArgs("enable-verity")...)

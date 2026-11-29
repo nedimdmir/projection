@@ -57,6 +57,28 @@ public class Yansitma extends Activity {
     private final TextView[] cornerViews = new TextView[4];
     private final GradientDrawable[] cornerBg = new GradientDrawable[4];
     private TextView durum, adim, bilgi;
+
+    // ---- auto keystone (vendor TaitouService: accelerometer based, needs a calibration angle) ----
+    private static final String P_ENABLE = "persist.txcz.tt.enable", P_CAL = "persist.txcz.tt.angle",
+            P_CALSTATE = "persist.txcz.tt.bdstate", P_PRE = "persist.txcz.tt.preAngle";
+    private android.hardware.SensorManager sm;
+    private volatile int canliAci = Integer.MIN_VALUE;
+    private TextView otoDurum, otoAcKapa;
+    private GradientDrawable otoBg;
+    private final android.hardware.SensorEventListener sensor = new android.hardware.SensorEventListener() {
+        @Override public void onSensorChanged(android.hardware.SensorEvent e) {
+            float x = e.values[0], y = e.values[1], z = e.values[2];
+            float g = (float) Math.sqrt(x * x + y * y + z * z);
+            if (g < 1f) return;
+            boolean rev = "true".equals(Prop.get("persist.sys.automatic.reverse", "nu"));
+            double a = Math.toDegrees(Math.asin((rev ? x : -y) / g)); // same formula as the vendor service
+            canliAci = (int) Math.round(a);
+        }
+        @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
+    };
+    private final Runnable otoYenile = new Runnable() {
+        @Override public void run() { otoGuncelle(); ui.postDelayed(this, 700); }
+    };
     private final TextView[] modBtn = new TextView[4];
     private final GradientDrawable[] modBg = new GradientDrawable[4];
     private static final int[] MOD_CODE = {-2, -4, -3, -5};
@@ -165,6 +187,68 @@ public class Yansitma extends Activity {
             durum.setText(t("Projeksiyon servisi bulunamadı", "Projector service not found"));
         }
         new Thread(new Runnable() { @Override public void run() { videoBilgisi(); } }).start();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        sm = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+        android.hardware.Sensor acc = sm == null ? null : sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+        if (acc != null) sm.registerListener(sensor, acc, android.hardware.SensorManager.SENSOR_DELAY_UI);
+        ui.post(otoYenile);
+    }
+
+    @Override
+    protected void onPause() {
+        if (sm != null) sm.unregisterListener(sensor);
+        ui.removeCallbacks(otoYenile);
+        super.onPause();
+    }
+
+    // ---------- auto keystone ----------
+    private void otoGuncelle() {
+        if (otoDurum == null) return;
+        boolean acik = "1".equals(Prop.get(P_ENABLE, "0"));
+        boolean kal = "1".equals(Prop.get(P_CALSTATE, "0"));
+        String aci = canliAci == Integer.MIN_VALUE ? "—" : canliAci + "°";
+        otoDurum.setText(t("Eğim: ", "Tilt: ") + aci + "   ·   " + t("Kalibrasyon: ", "Calibration: ")
+                + (kal ? Prop.get(P_CAL, "?") + "°" : t("yok — cihazı duvara düz çevirip 'Kalibre et'", "none — face the wall straight and press 'Calibrate'")));
+        otoAcKapa.setText(t("Otomatik: ", "Auto: ") + (acik ? t("AÇIK", "ON") : t("KAPALI", "OFF")));
+        otoBg.setColor(acik ? 0xFF2E7D32 : 0xFF2B3647);
+    }
+
+    private void yazilamadi() {
+        android.widget.Toast.makeText(this, t("Bu cihaz ayarın değiştirilmesine izin vermiyor", "This device does not allow changing the setting"), android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    private void otoAcKapat() {
+        boolean acik = "1".equals(Prop.get(P_ENABLE, "0"));
+        if (!Prop.set(P_ENABLE, acik ? "0" : "1")) yazilamadi();
+        otoGuncelle();
+    }
+
+    private void kalibreEt() {
+        if (canliAci == Integer.MIN_VALUE) return;
+        boolean ok = Prop.set(P_CAL, String.valueOf(canliAci)) && Prop.set(P_CALSTATE, "1");
+        if (!ok) { yazilamadi(); return; }
+        // calibration = straight on the wall: no correction at this angle
+        for (int[] o : off) { o[0] = 0; o[1] = 0; }
+        anahtariUygula();
+        Prop.set(P_PRE, String.valueOf(canliAci));
+        android.widget.Toast.makeText(this, t("Kalibre edildi: ", "Calibrated: ") + canliAci + "°", android.widget.Toast.LENGTH_SHORT).show();
+        otoGuncelle();
+    }
+
+    /** clear manual corners and let the vendor service re-apply its tilt correction now */
+    private void simdiOtomatik() {
+        if (!"1".equals(Prop.get(P_CALSTATE, "0"))) { kalibreEt(); return; }
+        if (!"1".equals(Prop.get(P_ENABLE, "0"))) Prop.set(P_ENABLE, "1");
+        for (int[] o : off) { o[0] = 0; o[1] = 0; }
+        anahtariUygula();
+        // a stale "previous angle" makes the service see a change and recompute within ~1 s
+        int far = (canliAci == Integer.MIN_VALUE ? 0 : canliAci) + 30;
+        if (!Prop.set(P_PRE, String.valueOf(far))) yazilamadi();
+        otoGuncelle();
     }
 
     @Override
@@ -324,7 +408,29 @@ public class Yansitma extends Activity {
         sag.addView(odak, new LinearLayout.LayoutParams(-1, dp(52)));
 
 
-        TextView uretici = dugme(t("Üretici ayarları (otomatik düzeltme, oran, yakınlaştırma)", "Vendor settings (auto keystone, ratio, zoom)"), kutu(0xFF2B3647, 10));
+        TextView otoBaslik = yazi(t("Otomatik düzeltme (duvar)", "Auto keystone (wall)"), 16, 0xFFE6EBF0);
+        otoBaslik.setPadding(0, dp(16), 0, dp(4));
+        sag.addView(otoBaslik);
+        otoDurum = yazi("", 12, 0xFF8B97A6);
+        otoDurum.setPadding(0, 0, 0, dp(8));
+        sag.addView(otoDurum);
+        LinearLayout otoSatir = new LinearLayout(this);
+        sag.addView(otoSatir);
+        otoBg = kutu(0xFF2B3647, 10);
+        otoAcKapa = dugme("", otoBg);
+        otoAcKapa.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { otoAcKapat(); } });
+        TextView kalibre = dugme(t("Kalibre et", "Calibrate"), kutu(0xFF2B3647, 10));
+        kalibre.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { kalibreEt(); } });
+        TextView simdi = dugme(t("Şimdi düzelt", "Fix now"), kutu(0xFF1F4E79, 10));
+        simdi.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { simdiOtomatik(); } });
+        TextView[] ob = {otoAcKapa, kalibre, simdi};
+        for (TextView b : ob) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            lp.setMargins(0, 0, dp(8), 0);
+            otoSatir.addView(b, lp);
+        }
+
+        TextView uretici = dugme(t("Üretici ayarları (oran, yakınlaştırma)", "Vendor settings (ratio, zoom)"), kutu(0xFF2B3647, 10));
         uretici.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         uretici.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {

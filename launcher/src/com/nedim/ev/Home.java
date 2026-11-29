@@ -56,7 +56,9 @@ public class Home extends Activity {
     // Ana kısayollar
     private static final String PKG_SMARTTUBE = "org.smarttube.stable";
     private static final String PKG_YOUTUBE = "com.google.android.youtube.tv";
+    private static final String PKG_NETFLIX_TV = "com.netflix.ninja";
     private static final String PKG_NETFLIX = "com.netflix.mediaclient";
+    private static final String PKG_PRIME = "com.amazon.amazonvideo.livingroom";
     private static final ComponentName HDMI =
             new ComponentName("com.android.rockchip.camera2", "com.android.rockchip.camera2.RockchipCamera2");
     private static final ComponentName MEDYA =
@@ -76,6 +78,8 @@ public class Home extends Activity {
         GIZLI.add("com.nedim.ev");
         GIZLI.add(PKG_SMARTTUBE);
         GIZLI.add(PKG_NETFLIX);
+        GIZLI.add(PKG_NETFLIX_TV);
+        GIZLI.add(PKG_PRIME);
         GIZLI.add("com.android.tv.settings");
         GIZLI.add("com.android.tv.set");
         GIZLI.add("com.rockchips.mediacenter");
@@ -169,6 +173,7 @@ public class Home extends Activity {
         registerReceiver(agAlici, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
         saatiGuncelle();
         agiGuncelle();
+        if ("1".equals(Prop.get("sys.ev.cast", ""))) Prop.set("sys.ev.cast", "0");
         if (listeEski) uygulamalariYukle();
     }
 
@@ -239,6 +244,10 @@ public class Home extends Activity {
         ag.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { bilesenAc(WIFI, Settings.ACTION_WIFI_SETTINGS); }
         });
+        // long-press: toggle network debugging (vendor firmware leaves an unauthenticated root ADB port open)
+        ag.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) { agAdb(!agAdbAcik()); return true; }
+        });
         ust.addView(ag);
         dikey.addView(ust);
 
@@ -256,11 +265,17 @@ public class Home extends Activity {
                 @Override public void onClick(View v) { paketAc(ytPkg); }
             });
         }
-        if (yuklu(PKG_NETFLIX)) {
-            View k = buyukKart(kartlar, "Netflix", ikon(PKG_NETFLIX), null, 0xFF8E0A12, new View.OnClickListener() {
-                @Override public void onClick(View v) { paketAc(PKG_NETFLIX); }
+        final String nf = yuklu(PKG_NETFLIX_TV) ? PKG_NETFLIX_TV : (yuklu(PKG_NETFLIX) ? PKG_NETFLIX : null);
+        if (nf != null) {
+            View k = buyukKart(kartlar, "Netflix", ikon(nf), null, 0xFF8E0A12, new View.OnClickListener() {
+                @Override public void onClick(View v) { paketAc(nf); }
             });
             if (ilkKart == null) ilkKart = k;
+        }
+        if (yuklu(PKG_PRIME)) {
+            buyukKart(kartlar, "Prime", ikon(PKG_PRIME), null, 0xFF0A4C8A, new View.OnClickListener() {
+                @Override public void onClick(View v) { paketAc(PKG_PRIME); }
+            });
         }
         // Cihaza özel kısayollar: bileşen yoksa kart gösterilmez (başka projeksiyonlarda da çalışsın diye)
         if (var(HDMI)) {
@@ -270,7 +285,7 @@ public class Home extends Activity {
             if (ilkKart == null) ilkKart = k;
         }
         if (var(MEDYA)) {
-            buyukKart(kartlar, t("USB / Medya", "USB / Media"), null, "📁", 0xFF00796B, new View.OnClickListener() {
+            buyukKart(kartlar, t("Medya", "Media"), null, "📁", 0xFF00796B, new View.OnClickListener() {
                 @Override public void onClick(View v) { bilesenAc(MEDYA, null); }
             });
         }
@@ -289,7 +304,10 @@ public class Home extends Activity {
         // Screen cast receiver (AirPlay / DLNA / phone app): only started when the user opens it
         if (var(CAST)) {
             buyukKart(kartlar, t("Yansıt", "Cast"), null, "📡", 0xFF6A1B9A, new View.OnClickListener() {
-                @Override public void onClick(View v) { bilesenAc(CAST, null); }
+                @Override public void onClick(View v) {
+                    Prop.set("sys.ev.cast", "1"); // boot rc stops the receiver again when this goes back to 0
+                    bilesenAc(CAST, null);
+                }
             });
         }
         View ayar = buyukKart(kartlar, t("Ayarlar", "Settings"), null, "⚙", 0xFF455A64, new View.OnClickListener() {
@@ -438,8 +456,30 @@ public class Home extends Activity {
         ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
         NetworkInfo ni = cm == null ? null : cm.getActiveNetworkInfo();
         boolean bagli = ni != null && ni.isConnected();
-        ag.setText(bagli ? t("●  Bağlı", "●  Online") : t("○  Bağlantı yok", "○  Offline"));
+        String s = bagli ? t("●  Bağlı", "●  Online") : t("○  Bağlantı yok", "○  Offline");
+        if (agAdbAcik()) s += t("  ·  ⚠ ağ hata ayıklama açık", "  ·  ⚠ network debugging on");
+        ag.setText(s);
         ag.setTextColor(bagli ? 0xFF9BE7A8 : 0xFFFF8A80);
+    }
+
+    private static final String ADB_PORT = "3268";
+
+    private boolean agAdbAcik() {
+        String p = Prop.get("service.adb.tcp.port", "");
+        return "1".equals(Prop.get("persist.internet_adb_enable", "0")) || (p.length() > 0 && !p.startsWith("-") && !"0".equals(p));
+    }
+
+    private void agAdb(boolean ac) {
+        boolean ok = Prop.set("persist.internet_adb_enable", ac ? "1" : "0")
+                & Prop.set("service.adb.tcp.port", ac ? ADB_PORT : "-1");
+        Prop.set("ctl.restart", "adbd");
+        if (!ok) {
+            uyar(t("Bu cihazda değiştirilemedi", "Could not change it on this device"));
+        } else {
+            uyar(ac ? t("Ağ hata ayıklama AÇIK (port " + ADB_PORT + ")", "Network debugging ON (port " + ADB_PORT + ")")
+                    : t("Ağ hata ayıklama KAPALI", "Network debugging OFF"));
+        }
+        agiGuncelle();
     }
 
     // ---- başlatma ----

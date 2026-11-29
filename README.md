@@ -21,9 +21,10 @@ Ucuz "HY300" tipi projeksiyonlar fabrikadan **arka kapı, gizli uygulama yükley
 | 🧹 | **Sistem dosyalarından silme** *(root)* | Arka kapı dosyalarını sistem bölümünden siler, bir daha geri gelmezler. Geri alınabilir. |
 | 📦 | **Gereksiz uygulamalar** | Seçtiğiniz gereksiz uygulamaları kaldırır (geri yüklenebilir). |
 | 🗑 | **Kayıt çöpü** | Durmadan belleğe yazan kayıt servislerini kapatır (test cihazında **2 GB** çöp vardı). |
-| ⚡ | **Hız ve gecikme** | Animasyonları, arka plan taramalarını ve konumu kapatır. Root varsa: işlemci kumandaya daha hızlı tepki verir, uygulama kurarken/güncellerken arayüz donmaz. |
+| ⚡ | **Hız ve gecikme** | Animasyonları, arka plan taramalarını ve konumu kapatır. Root varsa: GPU sabit en yüksek hızda, işlemci tabanı 1008 MHz (Play Store kaydırmada en kötü takılma 200 ms → 65 ms), kurulum/güncelleme sırasında arayüz donmaz, kumandanın yanlışlıkla fare moduna geçiren tuşu kapanır, son kullanılan uygulamalar arka planda tutulur. |
 | ▶ | **SmartTube** | Reklamsız, hafif YouTube (son sürüm GitHub'dan). |
-| 🏠 | **Ev ana ekranı** | 30 KB, reklamsız, kumandaya uygun ana ekran + **Yansıtma** sayfası (4 köşe düzeltme, odak, montaj modu, Video/DRM bilgisi) + **Yansıt** kartı. |
+| 🏠 | **Ev ana ekranı** | ~30 KB, reklamsız, kumandaya uygun ana ekran. **Yansıtma** sayfası: otomatik duvar düzeltme (kalibre et / şimdi düzelt / aç-kapa), 4 köşe manuel düzeltme, odak, montaj modu, Video/DRM bilgisi. **Yansıt** kartı (AirPlay/DLNA alıcısı sadece açınca çalışır, ana ekrana dönünce kapanır). |
+| 🔒 | **Güvenlik** | Üreticinin parolasız açık bıraktığı **ağ üzerinden root ADB** erişimini işlem sonunda kapatır. Ev ana ekranında bağlantı kutucuğuna uzun basarak tekrar açılır. |
 | 🕒 | **Saat** | Saat dilimini bilgisayarınızdan alıp düzeltir. |
 | ↩ | **Geri al** | Her işlemden önce yedek alınır; tek tıkla geri dönülür. |
 
@@ -56,9 +57,9 @@ Root özellikleri yalnızca `userdebug` yazılımlarda (`adb root`) veya `su` ol
 
 ### Bilinmesi gerekenler (donanım sınırları)
 
-* Netflix / Prime Video bu tür cihazlarda **Widevine L3** nedeniyle en fazla **SD (~480p)** gönderir; yazılımla değiştirilemez.
+* Netflix / Prime Video bu tür cihazlarda **Widevine L3** nedeniyle en fazla **SD (~480p)** gönderir. Prime Video TV uygulaması HDCP isteyen içerikleri ("HDMI bağlantısı" hatası) oynatmaz; bu bir kopya koruma politikasıdır ve araç bunu aşmaz.
 * RK3326 donanımı **4K, VP9, AV1 çözemez**; panel 720p'dir.
-* Bu cihazda mesafe sensörü ve kamera yoktur: otomatik düzeltme yalnızca eğim sensörüyle yapılır. Hassas ayar için Ev'deki **Yansıtma → 4 köşe** kullanın.
+* Bu cihazda mesafe sensörü ve kamera yoktur: otomatik düzeltme eğim sensörüyle (dikey) yapılır. Üretici kalibrasyonu yapılmadığı için hiç çalışmıyordu; Ev → **Yansıtma → Kalibre et** ile bir kez kalibre edin.
 * TV'lerdeki ara kare üretme (MEMC) için özel donanım gerekir; bu cihazlarda yoktur.
 
 ### Güvenlik ve gizlilik
@@ -82,9 +83,10 @@ Cheap "HY300"-style projectors can ship with a **root backdoor, hidden app insta
 | 🧹 | **Delete from system files** *(root)* | Removes backdoor files from the system partition so they never come back. Reversible. |
 | 📦 | **Bloatware** | Removes the apps you tick (restorable). |
 | 🗑 | **Log spam** | Stops log services that constantly write to eMMC (the test unit had **2 GB** of logs). |
-| ⚡ | **Speed & latency** | Disables animations, background scans and location. With root: CPU reacts faster to the remote, app installs/updates no longer freeze the UI. |
+| ⚡ | **Speed & latency** | Disables animations, background scans and location. With root: GPU fixed at top clock, CPU floor 1008 MHz (Play Store scrolling worst frame 200 ms → 65 ms), installs/updates no longer freeze the UI, the remote key that accidentally enables mouse mode is disabled, recent apps stay warm in the background. |
 | ▶ | **SmartTube** | Ad-free, light YouTube client (latest from GitHub). |
-| 🏠 | **Ev launcher** | 30 KB ad-free remote-friendly home screen + **Projection** page (4-corner keystone, focus, mounting mode, video/DRM info) + **Cast** tile. |
+| 🏠 | **Ev launcher** | ~30 KB ad-free remote-friendly home screen. **Projection** page: auto wall keystone (calibrate / fix now / on-off), manual 4-corner keystone, focus, mounting mode, video/DRM info. **Cast** tile (AirPlay/DLNA receiver runs only while used and stops when you return home). |
+| 🔒 | **Security** | Closes the **password-less root ADB over the network** that vendor firmware leaves open. Long-press the network chip on the Ev home screen to reopen. |
 | 🕒 | **Clock** | Sets the time zone from your computer. |
 | ↩ | **Undo** | A backup is taken before every run; one click to restore. |
 
@@ -117,9 +119,9 @@ Root features need `userdebug` firmware (`adb root`) or `su`. Tried it on your d
 
 ### Hardware limits
 
-* Netflix / Prime Video stream at most **SD (~480p)** on **Widevine L3** devices; software cannot change that.
+* Netflix / Prime Video stream at most **SD (~480p)** on **Widevine L3** devices. The Prime Video TV app refuses titles that require HDCP ("HDMI connection" error); that is a copy-protection policy and this tool does not bypass it.
 * RK3326 cannot decode **4K, VP9 or AV1**; the panel is 720p.
-* No distance sensor or camera on this unit: auto keystone is tilt-only. Use **Projection → 4-corner** in Ev for precise alignment.
+* No distance sensor or camera on this unit: auto keystone is tilt-based (vertical). It never ran because the factory calibration was missing; calibrate once via Ev → **Projection → Calibrate**.
 * TV-style motion interpolation (MEMC) needs dedicated hardware these devices do not have.
 
 ### Security & privacy
