@@ -64,7 +64,7 @@ var settingKeys = []string{
 	"global window_animation_scale", "global transition_animation_scale", "global animator_duration_scale",
 	"global wifi_scan_always_enabled", "global ble_scan_always_enabled",
 	"global network_recommendations_enabled", "global verifier_verify_adb_installs",
-	"secure location_mode",
+	"secure location_mode", "global cached_apps_freezer",
 }
 
 func backupDir() string {
@@ -328,6 +328,13 @@ func (r *runner) speed() error {
 	// a projector does not need location: this stops 5 always-on Google location services
 	r.d.Sh("settings put secure location_mode 0")
 	r.log("  ✔ " + r.t("Konum servisleri kapatıldı", "Location services turned off"))
+	// Android 12 "cached apps freezer": on kernels without a working binder freeze it kills background
+	// services instead ("Unable to freeze binder interface"), which then restart in a loop and cause stutter.
+	if n := strings.TrimSpace(r.d.Sh("logcat -d -b events | grep -c 'Unable to freeze'")); n != "" && n != "0" {
+		r.d.Sh("settings put global cached_apps_freezer disabled")
+		r.log("  ✔ " + r.t("Bozuk uygulama dondurucu kapatıldı ("+n+" gereksiz yeniden başlatma), yeniden başlatınca geçerli",
+			"Broken app freezer disabled ("+n+" needless restarts), effective after reboot"))
+	}
 	// apps that should only run when opened (e.g. screen-cast receiver)
 	for _, c := range r.prof.OnDemand {
 		out := r.d.RootSh("pm disable " + c)

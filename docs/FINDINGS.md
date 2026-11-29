@@ -77,6 +77,8 @@ Once developer options are on, **anyone on the same network gets a root shell wi
 * Remote key scancode 388 (`PROFILE_SWITCH`) toggles Rockchip's `KeyMouse` mode: a mouse cursor that moves 5 px per D‑pad press. Easy to hit by accident.
 * Auto keystone ("wall detection") never runs: the tilt service only corrects relative to a calibration angle (`persist.txcz.tt.angle`, `persist.txcz.tt.bdstate`), and it only self‑calibrates when the sensor reads within ±5° of level. With the swivel head tilted, it stays "未标定" (not calibrated) forever. The Ev **Projection** page adds *Calibrate* / *Fix now* / *Auto on‑off*.
 * `ro.config.low_ram=true` kills the last background app immediately (`am_kill … cached #1`), so returning to an app reloads it. `max_cached_processes` is raised to 12.
+* Android 12 cached‑apps freezer cannot freeze binder on this kernel, so it **kills** Google services, media and storage providers instead (`Unable to freeze binder interface`); they restart in a loop and cause random stutter. Disabled with `cached_apps_freezer=disabled` (0 such kills after reboot). Launcher focus effect without elevation shadows: home‑screen 99th‑percentile frame 40 ms → 20 ms.
+* Sustained playback (YouTube 720p, 2 × 3 min): 72–75 °C, no cooling device engaged, no dropped frames.
 
 ## 6. What Projection Optimizer does about it
 

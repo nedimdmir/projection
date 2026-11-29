@@ -138,7 +138,6 @@ public class Home extends Activity {
                 float s = f ? 1.08f : 1f;
                 view.setScaleX(s);
                 view.setScaleY(s);
-                view.setTranslationZ(f ? dp(6) : 0);
             }
         });
     }
@@ -153,6 +152,8 @@ public class Home extends Activity {
                 View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         setContentView(arayuzKur());
+        // the root view paints its own background: skip the window background (one less full-screen fill per frame)
+        w.setBackgroundDrawable(null);
 
         IntentFilter pf = new IntentFilter();
         pf.addAction(Intent.ACTION_PACKAGE_ADDED);
